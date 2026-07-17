@@ -1,0 +1,48 @@
+{
+  "version": "V1.0",
+  "parameters": [
+    {"key": "forecast_weight_15d", "value": "0.60", "value_type": "decimal", "unit": "ratio", "scope": "global", "description": "预测日均出库15D权重"},
+    {"key": "forecast_weight_30d", "value": "0.40", "value_type": "decimal", "unit": "ratio", "scope": "global", "description": "预测日均出库30D权重"},
+    {"key": "replenishment_target_days", "value": "15", "value_type": "integer", "unit": "day", "scope": "global", "description": "正常目标可售天数"},
+    {"key": "forecast_end_month_offset", "value": "2", "value_type": "integer", "unit": "month", "scope": "global", "description": "默认补单截止月偏移"},
+    {"key": "kpi_turnover_target_days", "value": "25", "value_type": "decimal", "unit": "day", "scope": "global", "description": "库存周转天数目标值，超过该值预警"},
+    {"key": "kpi_penetration_target_rate", "value": "0.93", "value_type": "decimal", "unit": "ratio", "scope": "global", "description": "渗透率目标值，低于该值预警"},
+    {"key": "kpi_stock_rate_target", "value": "0.90", "value_type": "decimal", "unit": "ratio", "scope": "global", "description": "现货率目标值，低于该值预警"},
+    {"key": "kpi_stagnant_ratio_target", "value": "0.10", "value_type": "decimal", "unit": "ratio", "scope": "global", "description": "呆滞占比目标值，超过该值预警"},
+    {"key": "category_minimum_replenishment", "value": "5", "value_type": "integer", "unit": "piece", "scope": "category:吸顶灯", "description": "品类最小补货量"},
+    {"key": "category_minimum_replenishment", "value": "5", "value_type": "integer", "unit": "piece", "scope": "category:吊灯", "description": "品类最小补货量"},
+    {"key": "category_minimum_replenishment", "value": "5", "value_type": "integer", "unit": "piece", "scope": "category:壁灯", "description": "品类最小补货量"},
+    {"key": "category_minimum_replenishment", "value": "5", "value_type": "integer", "unit": "piece", "scope": "category:台灯", "description": "品类最小补货量"},
+    {"key": "category_minimum_replenishment", "value": "5", "value_type": "integer", "unit": "piece", "scope": "category:落地灯", "description": "品类最小补货量"},
+    {"key": "category_minimum_replenishment", "value": "5", "value_type": "integer", "unit": "piece", "scope": "category:风扇灯", "description": "品类最小补货量"},
+    {"key": "category_minimum_replenishment", "value": "40", "value_type": "integer", "unit": "piece", "scope": "category:筒灯", "description": "品类最小补货量"},
+    {"key": "category_minimum_replenishment", "value": "40", "value_type": "integer", "unit": "piece", "scope": "category:射灯", "description": "品类最小补货量"}
+  ],
+  "metrics": [
+    {"code": "avg_outbound_15d", "name": "日均出库15D", "expression": "sum(outbound_qty over 15 natural days before filter_end_date) / 15", "zero_policy": "missing dates count as zero", "source_reference": "定义表25-26行+确认口径2"},
+    {"code": "avg_outbound_30d", "name": "日均出库30D", "expression": "sum(outbound_qty over 30 natural days before filter_end_date) / 30", "zero_policy": "missing dates count as zero", "source_reference": "定义表25-26行+确认口径2"},
+    {"code": "cv", "name": "销量波动系数", "expression": "population_stddev(daily_outbound) / avg(daily_outbound)", "zero_policy": "mean zero returns null", "source_reference": "定义表32-33行+确认口径3"},
+    {"code": "sales_trend", "name": "销量趋势", "expression": "(avg_outbound_15d - avg_outbound_30d) / avg_outbound_30d", "zero_policy": "denominator zero returns null", "source_reference": "定义表27-31行"},
+    {"code": "saleable_days", "name": "可售天数", "expression": "(on_hand_qty + confirmed_in_transit_qty) / avg_outbound_15d", "zero_policy": "zero sales returns explicit non-numeric state", "source_reference": "定义表35-40行"},
+    {"code": "sku_turnover_days", "name": "SKU库存周转天数", "expression": "((opening_on_hand + closing_on_hand) / 2) * period_days / outbound_qty", "zero_policy": "zero outbound returns no_movement", "source_reference": "定义表47-49行"},
+    {"code": "warehouse_turnover_days", "name": "全仓库存周转天数", "expression": "((opening_inventory_value + closing_inventory_value) / 2) * period_days / outbound_value", "zero_policy": "zero outbound value returns no_movement", "source_reference": "定义表46行"},
+    {"code": "stockout_rate", "name": "缺货率", "expression": "stockout_loss_qty / theoretical_demand_qty", "zero_policy": "zero theoretical demand returns null", "source_reference": "定义表41-44行+确认口径4"},
+    {"code": "stock_rate", "name": "现货率", "expression": "1 - sum(stockout_loss_qty) / sum(theoretical_demand_qty)", "zero_policy": "zero theoretical demand returns null", "source_reference": "定义表45行+确认口径4"},
+    {"code": "penetration_rate", "name": "全仓渗透率", "expression": "1 - consignment_warehouse_outbound_qty / all_warehouse_outbound_qty", "zero_policy": "zero outbound returns null", "source_reference": "定义表50行+确认口径8"},
+    {"code": "forecast_daily", "name": "预测日均出库", "expression": "avg_outbound_15d * weight_15d + avg_outbound_30d * weight_30d", "zero_policy": "none", "source_reference": "确认口径1"},
+    {"code": "replenishment_qty", "name": "建议补货量", "expression": "max(target_saleable_days * forecast_daily - on_hand_qty - confirmed_in_transit_qty, 0)", "zero_policy": "negative becomes zero", "source_reference": "确认口径1和5"},
+    {"code": "post_replenishment_saleable_days", "name": "补货后预计可售天数", "expression": "(on_hand_qty + confirmed_in_transit_qty + replenishment_qty) / forecast_daily", "zero_policy": "zero forecast returns null", "source_reference": "补货输出字段"},
+    {"code": "reorder_qty", "name": "建议补单量", "expression": "max(forecast_daily * remaining_days * seasonal_coefficient - on_hand_qty - in_transit_qty - open_order_qty, 0)", "zero_policy": "negative becomes zero", "source_reference": "确认口径6和7"}
+  ],
+  "statuses": [
+    {"group_code": "saleable", "status_code": "stockout", "label": "缺货", "lower_bound": "0", "upper_bound": "0", "lower_inclusive": true, "upper_inclusive": true, "color": "#B86F68", "sort_order": 10},
+    {"group_code": "saleable", "status_code": "warning", "label": "预警", "lower_bound": "0", "upper_bound": "10", "lower_inclusive": false, "upper_inclusive": false, "color": "#C69268", "sort_order": 20},
+    {"group_code": "saleable", "status_code": "healthy", "label": "健康", "lower_bound": "10", "upper_bound": "20", "lower_inclusive": true, "upper_inclusive": false, "color": "#70856F", "sort_order": 30},
+    {"group_code": "saleable", "status_code": "saturated", "label": "饱和", "lower_bound": "20", "upper_bound": "30", "lower_inclusive": true, "upper_inclusive": false, "color": "#7F9AAA", "sort_order": 40},
+    {"group_code": "saleable", "status_code": "redundant", "label": "冗余", "lower_bound": "30", "upper_bound": "60", "lower_inclusive": true, "upper_inclusive": false, "color": "#B99B58", "sort_order": 50},
+    {"group_code": "saleable", "status_code": "severe_redundant", "label": "严重冗余", "lower_bound": "60", "upper_bound": null, "lower_inclusive": true, "upper_inclusive": false, "color": "#9B655A", "sort_order": 60},
+    {"group_code": "turnover", "status_code": "normal", "label": "正常", "lower_bound": null, "upper_bound": "25", "lower_inclusive": true, "upper_inclusive": true, "color": "#70856F", "sort_order": 10},
+    {"group_code": "turnover", "status_code": "warning", "label": "预警", "lower_bound": "25", "upper_bound": "45", "lower_inclusive": false, "upper_inclusive": false, "color": "#C69268", "sort_order": 20},
+    {"group_code": "turnover", "status_code": "stagnant", "label": "呆滞", "lower_bound": "45", "upper_bound": null, "lower_inclusive": true, "upper_inclusive": false, "color": "#B86F68", "sort_order": 30}
+  ]
+}

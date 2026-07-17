@@ -1,0 +1,10 @@
+tunnel: <your-tunnel-id>
+credentials-file: /etc/cloudflared/credentials.json
+no-autoupdate: true
+
+ingress:
+  - hostname: inventory.example.com
+    service: http://frontend:80
+    originRequest:
+      connectTimeout: 30s
+  - service: http_status:404

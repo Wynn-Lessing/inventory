@@ -1,0 +1,13 @@
+.git
+.agents
+.codex
+.env
+.tools
+config/cloudflared/credentials.json
+design
+frontend/node_modules
+frontend/dist
+storage
+sample_data
+__pycache__
+*.pyc
